@@ -41,6 +41,27 @@ To ensure our findings were robust, core experiments were validated using:
 - **Wilson score intervals** and **bootstrap resampling** for confidence intervals.
 - *Mean RL Confirm Score:* 95.8% ± 2.9% (95% CI: [92.2%, 99.5%]).
 
+## 📊 Project Evolution & Comparison
+
+This project builds directly upon the original baseline, extending it with rigorous statistical validation, multimodal capabilities, and mechanistic analysis.
+
+### 1. Research Pipeline Extension
+*How this project extends the foundational work:*
+
+```mermaid
+graph LR
+    A[Original Baseline] -->|Foundation| B(25.7M MoE Pretraining)
+    B --> C(RL with Executable Reward)
+    C -->|Extension 1| D[5-Seed Statistical Rigor]
+    C -->|Extension 2| E[Vision-Language Integration]
+    C -->|Extension 3| F[Decoding & Capability Analysis]
+    D --> G((Final Research Artifact))
+    E --> G
+    F --> G
+    
+    style A fill:#f9f2f4,stroke:#333,stroke-width:2px
+    style G fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
+
 ## 🚀 Quick Start
 
 ### 1. Setup
