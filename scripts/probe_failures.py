@@ -1,4 +1,3 @@
-"""Diagnostic: are the 3 failing tasks reachable by sampling?"""
 import sys
 from pathlib import Path
 
@@ -21,13 +20,17 @@ for task in frozen_tasks("confirm", per_family=8):
     if task.task_id not in TARGETS:
         continue
     rolls = generate_group(
-        model, tok, task,
-        group_size=16, max_new_tokens=48,
-        temperature=0.8, sample=True, seed=1234,
+        model,
+        tok,
+        task,
+        group_size=16,
+        max_new_tokens=48,
+        temperature=0.8,
+        sample=True,
+        seed=1234,
     )
     passed = sum(
-        bool(evaluate_source(task, task.prompt + r["completion"]).passed)
-        for r in rolls
+        bool(evaluate_source(task, task.prompt + r["completion"]).passed) for r in rolls
     )
     print(f"\n{task.task_id}: {passed}/16 sampled rollouts pass")
     for r in rolls[:4]:

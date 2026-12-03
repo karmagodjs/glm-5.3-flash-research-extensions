@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Analyze the 10-seed pretraining curriculum and ordering ablations."""
 from __future__ import annotations
 
 import itertools
@@ -8,23 +6,35 @@ import random
 import statistics
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
-BASE_PATH = ROOT / "artifacts/experiments/pretraining-data-diversity-200steps-10seed/results.json"
-NEW_PATH = ROOT / "artifacts/experiments/pretraining-curriculum-order-200steps-10seed/results.json"
+BASE_PATH = (
+    ROOT
+    / "artifacts/experiments/pretraining-data-diversity-200steps-10seed/results.json"
+)
+NEW_PATH = (
+    ROOT
+    / "artifacts/experiments/pretraining-curriculum-order-200steps-10seed/results.json"
+)
 OUTPUT = ROOT / "artifacts/experiments/pretraining-curriculum-order-summary"
 
 
-def bootstrap_ci(values: list[float], *, seed: int, draws: int = 50_000) -> tuple[float, float]:
+def bootstrap_ci(
+    values: list[float], *, seed: int, draws: int = 50_000
+) -> tuple[float, float]:
     rng = random.Random(seed)
-    means = sorted(statistics.mean(rng.choice(values) for _ in values) for _ in range(draws))
+    means = sorted(
+        statistics.mean(rng.choice(values) for _ in values) for _ in range(draws)
+    )
     return means[int(draws * 0.025) - 1], means[int(draws * 0.975) - 1]
 
 
 def permutation_p(differences: list[float]) -> float:
     observed = abs(statistics.mean(differences))
     null = [
-        abs(sum(sign * value for sign, value in zip(signs, differences)) / len(differences))
+        abs(
+            sum(sign * value for sign, value in zip(signs, differences))
+            / len(differences)
+        )
         for signs in itertools.product((-1, 1), repeat=len(differences))
     ]
     return sum(value >= observed - 1e-15 for value in null) / len(null)
@@ -73,9 +83,15 @@ def main() -> int:
         "seeds": 10,
         "conditions": conditions,
         "comparisons": {
-            "interleaved_minus_blocked": comparison(values["diverse_blocked"], values["diverse_interleaved"], seed=501),
-            "curriculum_minus_interleaved": comparison(values["diverse_interleaved"], values["curriculum_8_to_88"], seed=502),
-            "curriculum_minus_repeated": comparison(values["repeated_8"], values["curriculum_8_to_88"], seed=503),
+            "interleaved_minus_blocked": comparison(
+                values["diverse_blocked"], values["diverse_interleaved"], seed=501
+            ),
+            "curriculum_minus_interleaved": comparison(
+                values["diverse_interleaved"], values["curriculum_8_to_88"], seed=502
+            ),
+            "curriculum_minus_repeated": comparison(
+                values["repeated_8"], values["curriculum_8_to_88"], seed=503
+            ),
         },
         "important_limit": "Exact-expression accuracy remained 0% in every condition.",
     }
@@ -85,7 +101,6 @@ def main() -> int:
     curriculum = summary["comparisons"]["curriculum_minus_interleaved"]
     report = f"""# Pretraining Curriculum and Ordering Experiments
 
-## Experiment 1: does example order matter?
 
 The blocked and interleaved conditions use the exact same 4,800 generated examples, model initialization within seed, optimizer, 200 updates, batch size, and held-out structures. Only presentation order changes.
 
@@ -98,7 +113,6 @@ The blocked and interleaved conditions use the exact same 4,800 generated exampl
 
 Conclusion: interleaving the same diverse examples substantially improved held-out target-byte accuracy. Long homogeneous blocks likely create stronger recency bias or forgetting in this tiny model.
 
-## Experiment 2: does an 8-to-88 curriculum help?
 
 The curriculum spends the first 100 updates cycling over 8 structures, then expands to 88 for the final 100 updates.
 
@@ -110,7 +124,6 @@ The curriculum spends the first 100 updates cycling over 8 structures, then expa
 
 Conclusion: the curriculum improved over repeating only 8 structures, but did not beat diverse interleaving from the start. The measured curriculum disadvantage of 0.6 points was not statistically significant.
 
-## Limits
 
 - Exact-expression accuracy remained 0% in every condition. These experiments measure partial token learning, not reliable executable generation.
 - The model has 248,412 parameters and the task is synthetic. The effect should be replicated on natural code before generalizing it.

@@ -4,6 +4,7 @@ The production topology is preserved at teaching scale: RGB patch embedding,
 non-causal vision transformer blocks, 2 x 2 spatial downsampling, a gated
 multimodal projector, and placeholder replacement inside a token sequence.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -55,7 +56,6 @@ class MiniVisionConfig:
 
 @dataclass(frozen=True)
 class ImageTokenIds:
-    """Special IDs appended after the 260-token byte vocabulary."""
 
     start: int = 260
     placeholder: int = 261
@@ -68,7 +68,6 @@ class ImageTokenIds:
 
 
 class RGBPatchEmbedding(nn.Module):
-    """Embed non-overlapping RGB patches and add a tiny learned 2D position table."""
 
     def __init__(self, config: MiniVisionConfig):
         super().__init__()
@@ -87,7 +86,11 @@ class RGBPatchEmbedding(nn.Module):
         nn.init.normal_(self.position, std=0.02)
 
     def forward(self, images: torch.Tensor) -> tuple[torch.Tensor, tuple[int, int]]:
-        expected = (self.config.in_channels, self.config.image_size, self.config.image_size)
+        expected = (
+            self.config.in_channels,
+            self.config.image_size,
+            self.config.image_size,
+        )
         if images.ndim != 4 or tuple(images.shape[1:]) != expected:
             raise ValueError(
                 f"images must have shape [batch, {expected[0]}, {expected[1]}, {expected[2]}]"
@@ -99,7 +102,6 @@ class RGBPatchEmbedding(nn.Module):
 
 
 class VisionSelfAttention(nn.Module):
-    """Full bidirectional vision attention with per-head query and key RMSNorm."""
 
     def __init__(self, config: MiniVisionConfig):
         super().__init__()
@@ -113,8 +115,12 @@ class VisionSelfAttention(nn.Module):
     def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
         batch, length, hidden_size = hidden_states.shape
         q, k, v = self.qkv(hidden_states).chunk(3, dim=-1)
-        q = self.q_norm(q.view(batch, length, self.heads, self.head_dim)).transpose(1, 2)
-        k = self.k_norm(k.view(batch, length, self.heads, self.head_dim)).transpose(1, 2)
+        q = self.q_norm(q.view(batch, length, self.heads, self.head_dim)).transpose(
+            1, 2
+        )
+        k = self.k_norm(k.view(batch, length, self.heads, self.head_dim)).transpose(
+            1, 2
+        )
         v = v.view(batch, length, self.heads, self.head_dim).transpose(1, 2)
         attention = F.scaled_dot_product_attention(q, k, v, is_causal=False)
         return self.proj(attention.transpose(1, 2).reshape(batch, length, hidden_size))
@@ -123,16 +129,23 @@ class VisionSelfAttention(nn.Module):
 class VisionSwiGLU(nn.Module):
     def __init__(self, config: MiniVisionConfig):
         super().__init__()
-        self.gate_proj = nn.Linear(config.hidden_size, config.intermediate_size, bias=True)
-        self.up_proj = nn.Linear(config.hidden_size, config.intermediate_size, bias=True)
-        self.down_proj = nn.Linear(config.intermediate_size, config.hidden_size, bias=True)
+        self.gate_proj = nn.Linear(
+            config.hidden_size, config.intermediate_size, bias=True
+        )
+        self.up_proj = nn.Linear(
+            config.hidden_size, config.intermediate_size, bias=True
+        )
+        self.down_proj = nn.Linear(
+            config.intermediate_size, config.hidden_size, bias=True
+        )
 
     def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
-        return self.down_proj(F.silu(self.gate_proj(hidden_states)) * self.up_proj(hidden_states))
+        return self.down_proj(
+            F.silu(self.gate_proj(hidden_states)) * self.up_proj(hidden_states)
+        )
 
 
 class VisionTransformerBlock(nn.Module):
-    """Pre-normalized non-causal attention followed by a SwiGLU MLP."""
 
     def __init__(self, config: MiniVisionConfig):
         super().__init__()
@@ -147,15 +160,14 @@ class VisionTransformerBlock(nn.Module):
 
 
 class SpatialMerger2x2(nn.Module):
-    """Learn one output token from each non-overlapping 2 x 2 patch neighborhood."""
 
     def __init__(self, vision_dim: int, output_dim: int, merge_size: int = 2):
         super().__init__()
         if merge_size != 2:
-            raise ValueError("this teaching merger intentionally implements 2 x 2 merging")
+            raise ValueError(
+                "this teaching merger intentionally implements 2 x 2 merging"
+            )
         self.merge_size = merge_size
-        # Rearrangement plus a linear map is exactly a non-overlapping stride-2
-        # convolution, while also avoiding a Conv2d backward bug in PyTorch 2.5 MPS.
         self.downsample = nn.Linear(vision_dim * merge_size**2, output_dim, bias=True)
 
     def forward(
@@ -176,7 +188,6 @@ class SpatialMerger2x2(nn.Module):
 
 
 class MultimodalProjector(nn.Module):
-    """GLM-style projection MLP that emits language-model-width image tokens."""
 
     def __init__(self, dim: int, intermediate_size: int):
         super().__init__()
@@ -188,18 +199,21 @@ class MultimodalProjector(nn.Module):
 
     def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
         hidden_states = F.gelu(self.post_projection_norm(self.proj(hidden_states)))
-        return self.down_proj(F.silu(self.gate_proj(hidden_states)) * self.up_proj(hidden_states))
+        return self.down_proj(
+            F.silu(self.gate_proj(hidden_states)) * self.up_proj(hidden_states)
+        )
 
 
 class MiniGLMVisionEncoder(nn.Module):
-    """The architecture-faithful miniature vision tower."""
 
     def __init__(self, config: MiniVisionConfig, language_hidden_size: int):
         super().__init__()
         config.validate()
         self.config = config
         self.patch_embedding = RGBPatchEmbedding(config)
-        self.blocks = nn.ModuleList([VisionTransformerBlock(config) for _ in range(config.depth)])
+        self.blocks = nn.ModuleList(
+            [VisionTransformerBlock(config) for _ in range(config.depth)]
+        )
         self.post_layernorm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
         self.spatial_merger = SpatialMerger2x2(
             config.hidden_size, language_hidden_size, config.spatial_merge_size
@@ -227,7 +241,6 @@ def build_multimodal_input_ids(
     visual_token_count: int,
     token_ids: ImageTokenIds = ImageTokenIds(),
 ) -> torch.Tensor:
-    """Insert ``<image_start> <image>... <image_end>`` after an optional BOS."""
     if text_input_ids.ndim != 2 or text_input_ids.shape[1] < 1:
         raise ValueError("text_input_ids must have shape [batch, time] with time >= 1")
     if visual_token_count < 1:
@@ -243,14 +256,15 @@ def build_multimodal_input_ids(
     image_span[:, -1] = token_ids.end
     starts_with_bos = text_input_ids[:, 0] == token_ids.bos
     if bool(starts_with_bos.all()):
-        return torch.cat((text_input_ids[:, :1], image_span, text_input_ids[:, 1:]), dim=1)
+        return torch.cat(
+            (text_input_ids[:, :1], image_span, text_input_ids[:, 1:]), dim=1
+        )
     if bool(starts_with_bos.any()):
         raise ValueError("all rows must agree on whether a BOS token is present")
     return torch.cat((image_span, text_input_ids), dim=1)
 
 
 class VisionLanguageModel(nn.Module):
-    """Replace explicit image placeholders, then call the existing tiny GLM LM."""
 
     def __init__(
         self,
@@ -294,7 +308,9 @@ class VisionLanguageModel(nn.Module):
         placeholder_mask = multimodal_input_ids == self.token_ids.placeholder
         counts = placeholder_mask.sum(dim=1)
         if not bool((counts == self.visual_token_count).all()):
-            raise ValueError("each row must contain exactly one placeholder per visual token")
+            raise ValueError(
+                "each row must contain exactly one placeholder per visual token"
+            )
         embedded = self.language_model.embedding(multimodal_input_ids)
         expanded_mask = placeholder_mask.unsqueeze(-1).expand_as(embedded)
         return embedded.masked_scatter(expanded_mask, visual.to(embedded.dtype))
@@ -308,7 +324,6 @@ class VisionLanguageModel(nn.Module):
 
 
 class DirectPatchImageEncoder(nn.Module):
-    """Baseline only: directly project RGB patches to LM tokens with no vision stack."""
 
     def __init__(self, dim: int, patch_size: int = 8, image_size: int = 32):
         super().__init__()
@@ -335,7 +350,6 @@ class DirectPatchImageEncoder(nn.Module):
 
 
 class DirectPatchVisionLanguageModel(nn.Module):
-    """Clearly labeled reproduction of the old direct-patch teaching baseline."""
 
     def __init__(self, language_model: GLM53FlashFromScratch, patch_size: int = 8):
         super().__init__()
@@ -360,7 +374,6 @@ class DirectPatchVisionLanguageModel(nn.Module):
         return self.language_model.forward_embeddings(torch.cat((visual, text), dim=1))
 
 
-# Compatibility name for code that imported the old encoder directly.
 PatchImageEncoder = DirectPatchImageEncoder
 
 
@@ -371,7 +384,6 @@ def answer_only_labels(
     visual_token_count: int,
     boundary_token_count: int = 2,
 ) -> torch.Tensor:
-    """Align next-byte labels while masking visual, boundary, and prompt positions."""
     if prompt_length < 1 or prompt_length >= token_ids.shape[1]:
         raise ValueError("prompt_length must leave at least one answer token")
     inserted_token_count = visual_token_count + boundary_token_count

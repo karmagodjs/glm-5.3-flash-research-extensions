@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Bounded held-out RGB digit pilot through the full 25.7M language model.
 
 The script never saves model weights. It optionally initializes the 260-token
@@ -6,6 +5,7 @@ language model from a local pretraining checkpoint, expands the tied embedding
 to three image-control tokens, and trains only the vision tower plus the last
 language-model block, final norm, and tied embedding/output matrix.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,7 +31,6 @@ from glm53_flash import (  # noqa: E402
     answer_only_labels,
 )
 
-
 SEGMENTS = {
     0: "abcdef",
     1: "bc",
@@ -51,15 +50,12 @@ def choose_device(name: str) -> torch.device:
         name = (
             "cuda"
             if torch.cuda.is_available()
-            else "mps"
-            if torch.backends.mps.is_available()
-            else "cpu"
+            else "mps" if torch.backends.mps.is_available() else "cpu"
         )
     return torch.device(name)
 
 
 def generated_rgb_digits(labels: torch.Tensor, *, seed: int) -> torch.Tensor:
-    """Generate shifted, noisy seven-segment RGB digits without downloads."""
     generator = torch.Generator(device="cpu").manual_seed(seed)
     images = torch.zeros((labels.numel(), 3, 32, 32), dtype=torch.float32)
     coordinates = {
@@ -109,7 +105,10 @@ def build_full_model(
             else:
                 expanded[name].copy_(tensor)
         language_model.load_state_dict(expanded)
-        initialization = {"source": "local_pretraining_checkpoint", "checkpoint": str(checkpoint)}
+        initialization = {
+            "source": "local_pretraining_checkpoint",
+            "checkpoint": str(checkpoint),
+        }
 
     vision_config = MiniVisionConfig(
         image_size=32,
@@ -187,7 +186,9 @@ def synchronize(device: torch.device) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--device", choices=("auto", "mps", "cpu", "cuda"), default="auto")
+    parser.add_argument(
+        "--device", choices=("auto", "mps", "cpu", "cuda"), default="auto"
+    )
     parser.add_argument("--steps", type=int, default=30)
     parser.add_argument("--batch-size", type=int, default=10)
     parser.add_argument("--eval-examples", type=int, default=100)
@@ -249,17 +250,15 @@ def main() -> int:
             ignore_index=-100,
         )
         balance = (
-            (usages[-1] - 1.0 / model.language_model.config.experts)
-            .square()
-            .mean()
-            * model.language_model.config.experts
-        )
+            usages[-1] - 1.0 / model.language_model.config.experts
+        ).square().mean() * model.language_model.config.experts
         loss = language_loss + 0.01 * balance
         if not bool(torch.isfinite(loss)):
             raise FloatingPointError("non-finite training loss")
         loss.backward()
         gradient_norm = torch.nn.utils.clip_grad_norm_(
-            [parameter for parameter in model.parameters() if parameter.requires_grad], 1.0
+            [parameter for parameter in model.parameters() if parameter.requires_grad],
+            1.0,
         )
         optimizer.step()
         completed_steps = step + 1

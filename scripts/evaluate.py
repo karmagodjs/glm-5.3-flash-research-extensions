@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Greedy executable evaluation of a frozen coding split."""
 from __future__ import annotations
 
 import argparse
@@ -27,19 +25,27 @@ def main() -> int:
     parser.add_argument("--max-new-tokens", type=int, default=48)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--families", default="")
-    parser.add_argument("--device", choices=("auto", "cuda", "mps", "cpu"), default="auto")
+    parser.add_argument(
+        "--device", choices=("auto", "cuda", "mps", "cpu"), default="auto"
+    )
     args = parser.parse_args()
     if args.output.exists():
         raise FileExistsError(args.output)
     if args.device == "auto":
-        device_name = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+        device_name = (
+            "cuda"
+            if torch.cuda.is_available()
+            else "mps" if torch.backends.mps.is_available() else "cpu"
+        )
     else:
         device_name = args.device
     device = torch.device(device_name)
     tokenizer = ByteTokenizer()
     model = load_checkpoint(args.checkpoint, device)
     tasks = frozen_tasks(args.split, per_family=args.per_family)
-    selected_families = {value.strip() for value in args.families.split(",") if value.strip()}
+    selected_families = {
+        value.strip() for value in args.families.split(",") if value.strip()
+    }
     if selected_families:
         tasks = [task for task in tasks if task.family in selected_families]
         if {task.family for task in tasks} != selected_families:
@@ -50,22 +56,39 @@ def main() -> int:
         torch.cuda.reset_peak_memory_stats()
     for index, task in enumerate(tasks):
         generated = generate_group(
-            model, tokenizer, task, group_size=1, max_new_tokens=args.max_new_tokens,
-            temperature=1.0, sample=False, seed=args.seed + index,
+            model,
+            tokenizer,
+            task,
+            group_size=1,
+            max_new_tokens=args.max_new_tokens,
+            temperature=1.0,
+            sample=False,
+            seed=args.seed + index,
         )[0]
         source = task.prompt + generated["completion"]
         evaluation = evaluate_source(task, source).to_dict()
-        episodes.append({
-            "task_id": task.task_id,
-            "family": task.family,
-            "prompt": task.prompt,
-            "reference_completion": task.reference_completion,
-            "generated_completion": generated["completion"],
-            "generated_tokens": generated["tokens"],
-            "hit_token_cap": generated["hit_token_cap"],
-            "evaluation": evaluation,
-        })
-        print(json.dumps({"task": task.task_id, "passed": evaluation["passed"], "tests": evaluation["tests_passed"]}), flush=True)
+        episodes.append(
+            {
+                "task_id": task.task_id,
+                "family": task.family,
+                "prompt": task.prompt,
+                "reference_completion": task.reference_completion,
+                "generated_completion": generated["completion"],
+                "generated_tokens": generated["tokens"],
+                "hit_token_cap": generated["hit_token_cap"],
+                "evaluation": evaluation,
+            }
+        )
+        print(
+            json.dumps(
+                {
+                    "task": task.task_id,
+                    "passed": evaluation["passed"],
+                    "tests": evaluation["tests_passed"],
+                }
+            ),
+            flush=True,
+        )
     if device.type == "cuda":
         torch.cuda.synchronize()
     cap_hits = sum(row["hit_token_cap"] for row in episodes)
@@ -79,7 +102,9 @@ def main() -> int:
         "tests_passed": tests_passed,
         "tests_total": tests_total,
         "test_accuracy": tests_passed / tests_total,
-        "valid_programs": sum(row["evaluation"]["status"] != "invalid" for row in episodes),
+        "valid_programs": sum(
+            row["evaluation"]["status"] != "invalid" for row in episodes
+        ),
         "token_cap_hits": cap_hits,
     }
     by_family = {}
@@ -106,7 +131,11 @@ def main() -> int:
         "summary": summary,
         "by_family": by_family,
         "elapsed_seconds": round(time.perf_counter() - started, 3),
-        "peak_vram_gib": round(torch.cuda.max_memory_allocated() / 1024**3, 3) if device.type == "cuda" else None,
+        "peak_vram_gib": (
+            round(torch.cuda.max_memory_allocated() / 1024**3, 3)
+            if device.type == "cuda"
+            else None
+        ),
         "episodes": episodes,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)

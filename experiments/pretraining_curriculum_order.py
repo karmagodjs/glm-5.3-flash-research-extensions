@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Fast pretraining ablations for curriculum and example ordering."""
 from __future__ import annotations
 
 import argparse
@@ -16,7 +14,11 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from glm53_flash import ByteTokenizer, GLM53FlashFromScratch, ModelConfig
-from experiments.pretraining_data_diversity import all_structures, evaluate, render_example
+from experiments.pretraining_data_diversity import (
+    all_structures,
+    evaluate,
+    render_example,
+)
 
 
 def model_config(sequence_length: int) -> ModelConfig:
@@ -34,7 +36,9 @@ def model_config(sequence_length: int) -> ModelConfig:
     )
 
 
-def static_items(pool: list[tuple[str, ...]], *, examples: int, mode: str) -> list[tuple[tuple[str, ...], int]]:
+def static_items(
+    pool: list[tuple[str, ...]], *, examples: int, mode: str
+) -> list[tuple[tuple[str, ...], int]]:
     items = [(pool[index % len(pool)], index) for index in range(examples)]
     if mode == "blocked":
         rank = {structure: index for index, structure in enumerate(pool)}
@@ -71,7 +75,9 @@ def batch_from_items(
         text, _ = render_example(structure, index=example_id, seed=seed)
         ids = tokenizer.encode(text, bos=True, eos=True)
         if len(ids) > sequence_length + 1:
-            raise ValueError(f"example is {len(ids)} tokens, limit is {sequence_length + 1}")
+            raise ValueError(
+                f"example is {len(ids)} tokens, limit is {sequence_length + 1}"
+            )
         ids += [tokenizer.pad_id] * (sequence_length + 1 - len(ids))
         rows.append(ids)
     values = torch.tensor(rows, dtype=torch.long, device=device)
@@ -97,7 +103,9 @@ def train_condition(
     tokenizer = ByteTokenizer()
     config = model_config(sequence_length)
     model = GLM53FlashFromScratch(config).to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, betas=(0.9, 0.95), weight_decay=0.1)
+    optimizer = torch.optim.AdamW(
+        model.parameters(), lr=learning_rate, betas=(0.9, 0.95), weight_decay=0.1
+    )
     total_examples = steps * batch_size
     if condition == "curriculum-8-to-88":
         items = curriculum_items(
@@ -117,7 +125,7 @@ def train_condition(
     started = time.perf_counter()
     model.train()
     for step in range(steps):
-        batch_items = items[step * batch_size:(step + 1) * batch_size]
+        batch_items = items[step * batch_size : (step + 1) * batch_size]
         inputs, labels, tokens = batch_from_items(
             tokenizer,
             batch_items,
@@ -130,14 +138,22 @@ def train_condition(
         language_loss = F.cross_entropy(
             logits.reshape(-1, config.vocab_size), labels.reshape(-1), ignore_index=-100
         )
-        balance = ((usage.mean(dim=0) - 1.0 / config.experts) ** 2).mean() * config.experts
+        balance = (
+            (usage.mean(dim=0) - 1.0 / config.experts) ** 2
+        ).mean() * config.experts
         loss = language_loss + 0.01 * balance
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
         tokens_seen += tokens
         if step == 0 or (step + 1) % 20 == 0:
-            curve.append({"step": step + 1, "training_loss": float(language_loss), "tokens_seen": tokens_seen})
+            curve.append(
+                {
+                    "step": step + 1,
+                    "training_loss": float(language_loss),
+                    "tokens_seen": tokens_seen,
+                }
+            )
     after = evaluate(model, tokenizer, eval_pool, seed=seed, device=device)
     return {
         "condition": condition,
@@ -156,7 +172,9 @@ def train_condition(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--conditions", default="curriculum-8-to-88,diverse-interleaved,diverse-blocked")
+    parser.add_argument(
+        "--conditions", default="curriculum-8-to-88,diverse-interleaved,diverse-blocked"
+    )
     parser.add_argument("--steps", type=int, default=200)
     parser.add_argument("--batch-size", type=int, default=24)
     parser.add_argument("--learning-rate", type=float, default=8e-4)
@@ -167,7 +185,9 @@ def main() -> int:
     if args.output.exists():
         raise FileExistsError(args.output)
     args.output.mkdir(parents=True)
-    conditions = [value.strip() for value in args.conditions.split(",") if value.strip()]
+    conditions = [
+        value.strip() for value in args.conditions.split(",") if value.strip()
+    ]
     seeds = [int(value) for value in args.seeds.split(",")]
     structures = all_structures()
     train_pool, eval_pool = structures[:88], structures[88:120]
@@ -188,13 +208,18 @@ def main() -> int:
                 eval_pool=eval_pool,
             )
             rows.append(row)
-            print(json.dumps({
-                "condition": condition,
-                "seed": seed,
-                "accuracy": row["after"]["target_byte_accuracy"],
-                "exact": row["after"]["target_exact_accuracy"],
-                "seconds": row["elapsed_seconds"],
-            }), flush=True)
+            print(
+                json.dumps(
+                    {
+                        "condition": condition,
+                        "seed": seed,
+                        "accuracy": row["after"]["target_byte_accuracy"],
+                        "exact": row["after"]["target_exact_accuracy"],
+                        "seconds": row["elapsed_seconds"],
+                    }
+                ),
+                flush=True,
+            )
     receipt = {
         "schema_version": "1.0",
         "status": "complete",

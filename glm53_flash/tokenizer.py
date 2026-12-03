@@ -1,4 +1,3 @@
-"""A deterministic byte tokenizer trained from no external vocabulary."""
 from __future__ import annotations
 
 

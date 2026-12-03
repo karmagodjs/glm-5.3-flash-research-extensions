@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Train and compare tiny RGB vision paths on generated held-out digits."""
 from __future__ import annotations
 
 import argparse
@@ -27,7 +25,6 @@ from glm53_flash import (  # noqa: E402
     VisionLanguageModel,
     answer_only_labels,
 )
-
 
 SEGMENTS = {
     0: "abcdef",
@@ -61,7 +58,6 @@ class TrainableVisionModel(Protocol):
 def generated_rgb_digit_images(
     labels: torch.Tensor, *, seed: int, noise: float = 0.06
 ) -> torch.Tensor:
-    """Render shifted seven-segment digits with label-independent random RGB colors."""
     generator = torch.Generator(device="cpu").manual_seed(seed)
     images = torch.zeros((labels.numel(), 3, 32, 32), dtype=torch.float32)
     horizontal = {
@@ -141,9 +137,7 @@ def choose_device(name: str) -> torch.device:
         name = (
             "cuda"
             if torch.cuda.is_available()
-            else "mps"
-            if torch.backends.mps.is_available()
-            else "cpu"
+            else "mps" if torch.backends.mps.is_available() else "cpu"
         )
     return torch.device(name)
 
@@ -212,9 +206,8 @@ def train_one(
             ignore_index=-100,
         )
         balance = (
-            (usage.mean(dim=0) - 1.0 / language_config.experts).square().mean()
-            * language_config.experts
-        )
+            usage.mean(dim=0) - 1.0 / language_config.experts
+        ).square().mean() * language_config.experts
         loss = language_loss + 0.01 * balance
         if not bool(torch.isfinite(loss)):
             raise FloatingPointError("non-finite loss")
@@ -261,11 +254,17 @@ def main() -> int:
     parser.add_argument("--learning-rate", type=float, default=2e-3)
     parser.add_argument("--eval-examples", type=int, default=200)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--device", choices=("auto", "cuda", "mps", "cpu"), default="auto")
-    parser.add_argument("--output", type=Path, help="Optional JSON receipt path or directory")
+    parser.add_argument(
+        "--device", choices=("auto", "cuda", "mps", "cpu"), default="auto"
+    )
+    parser.add_argument(
+        "--output", type=Path, help="Optional JSON receipt path or directory"
+    )
     args = parser.parse_args()
     if args.steps < 1 or args.batch_size < 1 or args.eval_examples < 10:
-        raise ValueError("steps and batch size must be positive; eval examples must be at least 10")
+        raise ValueError(
+            "steps and batch size must be positive; eval examples must be at least 10"
+        )
     if args.smoke_test:
         args.steps = min(args.steps, 40)
         args.batch_size = min(args.batch_size, 20)

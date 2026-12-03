@@ -1,0 +1,452 @@
+[1mdiff --git a/experiments/analyze_pretraining_curriculum_order.py b/experiments/analyze_pretraining_curriculum_order.py[m
+[1mindex 30c0634..2d81b35 100644[m
+[1m--- a/experiments/analyze_pretraining_curriculum_order.py[m
+[1m+++ b/experiments/analyze_pretraining_curriculum_order.py[m
+[36m@@ -1,5 +1,3 @@[m
+[31m-#!/usr/bin/env python3[m
+[31m-"""Analyze the 10-seed pretraining curriculum and ordering ablations."""[m
+ from __future__ import annotations[m
+ [m
+ import itertools[m
+[36m@@ -85,7 +83,6 @@[m [mdef main() -> int:[m
+     curriculum = summary["comparisons"]["curriculum_minus_interleaved"][m
+     report = f"""# Pretraining Curriculum and Ordering Experiments[m
+ [m
+[31m-## Experiment 1: does example order matter?[m
+ [m
+ The blocked and interleaved conditions use the exact same 4,800 generated examples, model initialization within seed, optimizer, 200 updates, batch size, and held-out structures. Only presentation order changes.[m
+ [m
+[36m@@ -98,7 +95,6 @@[m [mThe blocked and interleaved conditions use the exact same 4,800 generated exampl[m
+ [m
+ Conclusion: interleaving the same diverse examples substantially improved held-out target-byte accuracy. Long homogeneous blocks likely create stronger recency bias or forgetting in this tiny model.[m
+ [m
+[31m-## Experiment 2: does an 8-to-88 curriculum help?[m
+ [m
+ The curriculum spends the first 100 updates cycling over 8 structures, then expands to 88 for the final 100 updates.[m
+ [m
+[36m@@ -110,7 +106,6 @@[m [mThe curriculum spends the first 100 updates cycling over 8 structures, then expa[m
+ [m
+ Conclusion: the curriculum improved over repeating only 8 structures, but did not beat diverse interleaving from the start. The measured curriculum disadvantage of 0.6 points was not statistically significant.[m
+ [m
+[31m-## Limits[m
+ [m
+ - Exact-expression accuracy remained 0% in every condition. These experiments measure partial token learning, not reliable executable generation.[m
+ - The model has 248,412 parameters and the task is synthetic. The effect should be replicated on natural code before generalizing it.[m
+[1mdiff --git a/experiments/analyze_pretraining_data_diversity.py b/experiments/analyze_pretraining_data_diversity.py[m
+[1mindex fe53240..1107c8f 100644[m
+[1m--- a/experiments/analyze_pretraining_data_diversity.py[m
+[1m+++ b/experiments/analyze_pretraining_data_diversity.py[m
+[36m@@ -1,5 +1,3 @@[m
+[31m-#!/usr/bin/env python3[m
+[31m-"""Aggregate the matched pretraining diversity runs into a report and chart."""[m
+ from __future__ import annotations[m
+ [m
+ import itertools[m
+[36m@@ -179,11 +177,9 @@[m [mdef write_report(summary: dict, path: Path) -> None:[m
+         )[m
+     text = """# Pretraining Data Diversity Experiment[m
+ [m
+[31m-## Research question[m
+ [m
+ At matched training updates, when does seeing more unique program structure improve prediction on unseen compositional code?[m
+ [m
+[31m-## Design[m
+ [m
+ - Model: 248,412 parameters, byte-level, miniature GLM-style hybrid-attention MoE.[m
+ - Conditions: repeatedly sample 8 structures versus train across 88 unique structures.[m
+[36m@@ -193,19 +189,15 @@[m [mAt matched training updates, when does seeing more unique program structure impr[m
+ - Primary metric: teacher-forced argmax accuracy over bytes in the held-out target expression.[m
+ - Test: exact two-sided paired sign-flip permutation test over seed-level differences.[m
+ [m
+[31m-## Results[m
+ [m
+ | Updates | 8 repeated | 88 diverse | Paired difference | p value |[m
+ |---:|---:|---:|---:|---:|[m
+[31m-""" + "\n".join(rows) + """[m
+ [m
+ At 50 updates, diversity had not helped. At 100 updates, the estimate turned positive but was not statistically secure. At 200 updates, the diverse condition improved held-out target-byte accuracy by 3.2 percentage points, with exact paired permutation p = 0.0137.[m
+ [m
+[31m-## Conclusion[m
+ [m
+ For this tiny model and synthetic code-composition task, data diversity only became useful after enough optimization. A larger corpus is not automatically better when the training budget is too small to absorb it.[m
+ [m
+[31m-## Limits[m
+ [m
+ - Every condition remained at 0% exact-expression accuracy. The model learned partial token structure, not reliable code generation.[m
+ - Training was update-matched, not perfectly token-matched. Average token counts differed by less than about 1.3% at 100 updates.[m
+[1mdiff --git a/experiments/full_25m_vision_digit_pilot.py b/experiments/full_25m_vision_digit_pilot.py[m
+[1mindex 234af50..78d8627 100644[m
+[1m--- a/experiments/full_25m_vision_digit_pilot.py[m
+[1m+++ b/experiments/full_25m_vision_digit_pilot.py[m
+[36m@@ -1,4 +1,3 @@[m
+[31m-#!/usr/bin/env python3[m
+ """Bounded held-out RGB digit pilot through the full 25.7M language model.[m
+ [m
+ The script never saves model weights. It optionally initializes the 260-token[m
+[36m@@ -59,7 +58,6 @@[m [mdef choose_device(name: str) -> torch.device:[m
+ [m
+ [m
+ def generated_rgb_digits(labels: torch.Tensor, *, seed: int) -> torch.Tensor:[m
+[31m-    """Generate shifted, noisy seven-segment RGB digits without downloads."""[m
+     generator = torch.Generator(device="cpu").manual_seed(seed)[m
+     images = torch.zeros((labels.numel(), 3, 32, 32), dtype=torch.float32)[m
+     coordinates = {[m
+[1mdiff --git a/experiments/pretraining_curriculum_order.py b/experiments/pretraining_curriculum_order.py[m
+[1mindex ee654dc..f61ba1c 100644[m
+[1m--- a/experiments/pretraining_curriculum_order.py[m
+[1m+++ b/experiments/pretraining_curriculum_order.py[m
+[36m@@ -1,5 +1,3 @@[m
+[31m-#!/usr/bin/env python3[m
+[31m-"""Fast pretraining ablations for curriculum and example ordering."""[m
+ from __future__ import annotations[m
+ [m
+ import argparse[m
+[1mdiff --git a/experiments/pretraining_data_diversity.py b/experiments/pretraining_data_diversity.py[m
+[1mindex e038e3b..6296573 100644[m
+[1m--- a/experiments/pretraining_data_diversity.py[m
+[1m+++ b/experiments/pretraining_data_diversity.py[m
+[36m@@ -1,5 +1,3 @@[m
+[31m-#!/usr/bin/env python3[m
+[31m-"""Matched miniature pretraining study: repeated versus diverse program structures."""[m
+ from __future__ import annotations[m
+ [m
+ import argparse[m
+[36m@@ -31,7 +29,6 @@[m [mPHRASES = {[m
+ [m
+ [m
+ def all_structures() -> list[tuple[str, ...]]:[m
+[31m-    """Balanced compositional structures, each containing multiple primitives."""[m
+     values = [][m
+     for length in (3,):[m
+         for structure in itertools.product(OPS, repeat=length):[m
+[1mdiff --git a/glm53_flash/__init__.py b/glm53_flash/__init__.py[m
+[1mindex 97417ff..6bd9ba6 100644[m
+[1m--- a/glm53_flash/__init__.py[m
+[1m+++ b/glm53_flash/__init__.py[m
+[36m@@ -1,4 +1,3 @@[m
+[31m-"""Scaled GLM-5.3-Flash architecture implemented from scratch."""[m
+ [m
+ from .model import GLM53FlashFromScratch, ModelConfig[m
+ from .tokenizer import ByteTokenizer[m
+[1mdiff --git a/glm53_flash/evaluator.py b/glm53_flash/evaluator.py[m
+[1mindex 024540f..74a5fd0 100644[m
+[1m--- a/glm53_flash/evaluator.py[m
+[1m+++ b/glm53_flash/evaluator.py[m
+[36m@@ -1,4 +1,3 @@[m
+[31m-"""Fail-closed executable verifier for the synthetic coding tasks."""[m
+ from __future__ import annotations[m
+ [m
+ import ast[m
+[1mdiff --git a/glm53_flash/model.py b/glm53_flash/model.py[m
+[1mindex fffa7a9..c05652f 100644[m
+[1m--- a/glm53_flash/model.py[m
+[1m+++ b/glm53_flash/model.py[m
+[36m@@ -42,7 +42,6 @@[m [mclass RMSNorm(nn.Module):[m
+ [m
+ [m
+ def apply_rope(q: torch.Tensor, k: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:[m
+[31m-    """Apply rotary position embeddings to [batch, time, heads, head_dim]."""[m
+     length, width = q.shape[1], q.shape[-1][m
+     if width % 2:[m
+         raise ValueError("head dimension must be even for RoPE")[m
+[36m@@ -60,7 +59,6 @@[m [mdef apply_rope(q: torch.Tensor, k: torch.Tensor) -> tuple[torch.Tensor, torch.Te[m
+ [m
+ [m
+ class LinearAttention(nn.Module):[m
+[31m-    """Causal positive-feature linear attention with recurrent prefix state."""[m
+ [m
+     def __init__(self, config: ModelConfig):[m
+         super().__init__()[m
+[36m@@ -87,7 +85,6 @@[m [mclass LinearAttention(nn.Module):[m
+ [m
+ [m
+ class SparseAttention(nn.Module):[m
+[31m-    """True gathered causal attention over a local window plus strided anchors."""[m
+ [m
+     def __init__(self, config: ModelConfig):[m
+         super().__init__()[m
+[36m@@ -143,7 +140,6 @@[m [mclass Expert(nn.Module):[m
+ [m
+ [m
+ class SparseMoE(nn.Module):[m
+[31m-    """Top-k routed experts plus one always-active shared expert."""[m
+ [m
+     def __init__(self, config: ModelConfig):[m
+         super().__init__()[m
+[36m@@ -189,7 +185,6 @@[m [mclass HybridBlock(nn.Module):[m
+ [m
+ [m
+ class HyperConnection(nn.Module):[m
+[31m-    """Four residual streams with learned input mixing and output routing."""[m
+ [m
+     def __init__(self, config: ModelConfig, block: HybridBlock):[m
+         super().__init__()[m
+[36m@@ -229,7 +224,6 @@[m [mclass GLM53FlashFromScratch(nn.Module):[m
+             nn.init.normal_(module.weight, mean=0.0, std=0.02)[m
+ [m
+     def forward_embeddings(self, embedded: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:[m
+[31m-        """Run the language model from precomputed token-like embeddings."""[m
+         if embedded.ndim != 3 or embedded.shape[-1] != self.config.dim:[m
+             raise ValueError("embedded inputs must have shape [batch, time, dim]")[m
+         if embedded.shape[1] > self.config.max_sequence_length:[m
+[36m@@ -247,8 +241,6 @@[m [mclass GLM53FlashFromScratch(nn.Module):[m
+ [m
+     def parameter_counts(self) -> dict[str, int]:[m
+         total = sum(parameter.numel() for parameter in self.parameters())[m
+[31m-        # Active count is an architectural estimate: all non-routed parameters,[m
+[31m-        # the shared expert, and top-k of routed expert parameters per layer.[m
+         routed_total = sum([m
+             sum(parameter.numel() for expert in layer.block.moe.experts for parameter in expert.parameters())[m
+             for layer in self.layers[m
+[1mdiff --git a/glm53_flash/runtime.py b/glm53_flash/runtime.py[m
+[1mindex 9590e61..cc48413 100644[m
+[1m--- a/glm53_flash/runtime.py[m
+[1m+++ b/glm53_flash/runtime.py[m
+[36m@@ -1,4 +1,3 @@[m
+[31m-"""Checkpoint and autoregressive generation utilities."""[m
+ from __future__ import annotations[m
+ [m
+ import hashlib[m
+[36m@@ -14,14 +13,12 @@[m [mfrom .model import GLM53FlashFromScratch, ModelConfig[m
+ from .tasks import CodingTask[m
+ from .tokenizer import ByteTokenizer[m
+ [m
+[31m-# --- ORIGINAL ADDITION: decoding intervention knobs (env-controlled) ---[m
+ REPETITION_PENALTY = float(os.environ.get("GLM_REP_PENALTY", "1.0"))[m
+ NGRAM_BLOCK = int(os.environ.get("GLM_NGRAM_BLOCK", "0"))[m
+ WORD_ONLY_BLOCK = int(os.environ.get("GLM_WORD_ONLY", "0"))[m
+ [m
+ [m
+ def _is_word_byte(tok, tokenizer):[m
+[31m-    """True for letters, digits, underscore (identifier-like bytes)."""[m
+     if tok < tokenizer.byte_offset:[m
+         return False[m
+     b = tok - tokenizer.byte_offset[m
+[1mdiff --git a/glm53_flash/tasks.py b/glm53_flash/tasks.py[m
+[1mindex 71e19ba..9528018 100644[m
+[1m--- a/glm53_flash/tasks.py[m
+[1m+++ b/glm53_flash/tasks.py[m
+[36m@@ -1,4 +1,3 @@[m
+[31m-"""Deterministic synthetic coding corpus and frozen executable evaluations."""[m
+ from __future__ import annotations[m
+ [m
+ import random[m
+[1mdiff --git a/glm53_flash/tokenizer.py b/glm53_flash/tokenizer.py[m
+[1mindex a988023..dc5087b 100644[m
+[1m--- a/glm53_flash/tokenizer.py[m
+[1m+++ b/glm53_flash/tokenizer.py[m
+[36m@@ -1,4 +1,3 @@[m
+[31m-"""A deterministic byte tokenizer trained from no external vocabulary."""[m
+ from __future__ import annotations[m
+ [m
+ [m
+[1mdiff --git a/glm53_flash/vision.py b/glm53_flash/vision.py[m
+[1mindex 4c0adba..8653407 100644[m
+[1m--- a/glm53_flash/vision.py[m
+[1m+++ b/glm53_flash/vision.py[m
+[36m@@ -55,7 +55,6 @@[m [mclass MiniVisionConfig:[m
+ [m
+ @dataclass(frozen=True)[m
+ class ImageTokenIds:[m
+[31m-    """Special IDs appended after the 260-token byte vocabulary."""[m
+ [m
+     start: int = 260[m
+     placeholder: int = 261[m
+[36m@@ -68,7 +67,6 @@[m [mclass ImageTokenIds:[m
+ [m
+ [m
+ class RGBPatchEmbedding(nn.Module):[m
+[31m-    """Embed non-overlapping RGB patches and add a tiny learned 2D position table."""[m
+ [m
+     def __init__(self, config: MiniVisionConfig):[m
+         super().__init__()[m
+[36m@@ -99,7 +97,6 @@[m [mclass RGBPatchEmbedding(nn.Module):[m
+ [m
+ [m
+ class VisionSelfAttention(nn.Module):[m
+[31m-    """Full bidirectional vision attention with per-head query and key RMSNorm."""[m
+ [m
+     def __init__(self, config: MiniVisionConfig):[m
+         super().__init__()[m
+[36m@@ -132,7 +129,6 @@[m [mclass VisionSwiGLU(nn.Module):[m
+ [m
+ [m
+ class VisionTransformerBlock(nn.Module):[m
+[31m-    """Pre-normalized non-causal attention followed by a SwiGLU MLP."""[m
+ [m
+     def __init__(self, config: MiniVisionConfig):[m
+         super().__init__()[m
+[36m@@ -147,15 +143,12 @@[m [mclass VisionTransformerBlock(nn.Module):[m
+ [m
+ [m
+ class SpatialMerger2x2(nn.Module):[m
+[31m-    """Learn one output token from each non-overlapping 2 x 2 patch neighborhood."""[m
+ [m
+     def __init__(self, vision_dim: int, output_dim: int, merge_size: int = 2):[m
+         super().__init__()[m
+         if merge_size != 2:[m
+             raise ValueError("this teaching merger intentionally implements 2 x 2 merging")[m
+         self.merge_size = merge_size[m
+[31m-        # Rearrangement plus a linear map is exactly a non-overlapping stride-2[m
+[31m-        # convolution, while also avoiding a Conv2d backward bug in PyTorch 2.5 MPS.[m
+         self.downsample = nn.Linear(vision_dim * merge_size**2, output_dim, bias=True)[m
+ [m
+     def forward([m
+[36m@@ -176,7 +169,6 @@[m [mclass SpatialMerger2x2(nn.Module):[m
+ [m
+ [m
+ class MultimodalProjector(nn.Module):[m
+[31m-    """GLM-style projection MLP that emits language-model-width image tokens."""[m
+ [m
+     def __init__(self, dim: int, intermediate_size: int):[m
+         super().__init__()[m
+[36m@@ -192,7 +184,6 @@[m [mclass MultimodalProjector(nn.Module):[m
+ [m
+ [m
+ class MiniGLMVisionEncoder(nn.Module):[m
+[31m-    """The architecture-faithful miniature vision tower."""[m
+ [m
+     def __init__(self, config: MiniVisionConfig, language_hidden_size: int):[m
+         super().__init__()[m
+[36m@@ -227,7 +218,6 @@[m [mdef build_multimodal_input_ids([m
+     visual_token_count: int,[m
+     token_ids: ImageTokenIds = ImageTokenIds(),[m
+ ) -> torch.Tensor:[m
+[31m-    """Insert ``<image_start> <image>... <image_end>`` after an optional BOS."""[m
+     if text_input_ids.ndim != 2 or text_input_ids.shape[1] < 1:[m
+         raise ValueError("text_input_ids must have shape [batch, time] with time >= 1")[m
+     if visual_token_count < 1:[m
+[36m@@ -250,7 +240,6 @@[m [mdef build_multimodal_input_ids([m
+ [m
+ [m
+ class VisionLanguageModel(nn.Module):[m
+[31m-    """Replace explicit image placeholders, then call the existing tiny GLM LM."""[m
+ [m
+     def __init__([m
+         self,[m
+[36m@@ -308,7 +297,6 @@[m [mclass VisionLanguageModel(nn.Module):[m
+ [m
+ [m
+ class DirectPatchImageEncoder(nn.Module):[m
+[31m-    """Baseline only: directly project RGB patches to LM tokens with no vision stack."""[m
+ [m
+     def __init__(self, dim: int, patch_size: int = 8, image_size: int = 32):[m
+         super().__init__()[m
+[36m@@ -335,7 +323,6 @@[m [mclass DirectPatchImageEncoder(nn.Module):[m
+ [m
+ [m
+ class DirectPatchVisionLanguageModel(nn.Module):[m
+[31m-    """Clearly labeled reproduction of the old direct-patch teaching baseline."""[m
+ [m
+     def __init__(self, language_model: GLM53FlashFromScratch, patch_size: int = 8):[m
+         super().__init__()[m
+[36m@@ -360,7 +347,6 @@[m [mclass DirectPatchVisionLanguageModel(nn.Module):[m
+         return self.language_model.forward_embeddings(torch.cat((visual, text), dim=1))[m
+ [m
+ [m
+[31m-# Compatibility name for code that imported the old encoder directly.[m
+ PatchImageEncoder = DirectPatchImageEncoder[m
+ [m
+ [m
+[36m@@ -371,7 +357,6 @@[m [mdef answer_only_labels([m
+     visual_token_count: int,[m
+     boundary_token_count: int = 2,[m
+ ) -> torch.Tensor:[m
+[31m-    """Align next-byte labels while masking visual, boundary, and prompt positions."""[m
+     if prompt_length < 1 or prompt_length >= token_ids.shape[1]:[m
+         raise ValueError("prompt_length must leave at least one answer token")[m
+     inserted_token_count = visual_token_count + boundary_token_count[m
+[1mdiff --git a/scripts/analyze_results.py b/scripts/analyze_results.py[m
+[1mindex c9e0aca..599536a 100644[m
+[1m--- a/scripts/analyze_results.py[m
+[1m+++ b/scripts/analyze_results.py[m
+[36m@@ -1,4 +1,3 @@[m
+[31m-"""Statistical analysis: exact McNemar, Holm correction, Wilson + bootstrap CI."""[m
+ from __future__ import annotations[m
+ [m
+ import json[m
+[36m@@ -10,7 +9,6 @@[m [mfrom scipy import stats[m
+ [m
+ [m
+ def load_eval_results(path):[m
+[31m-    """Load per-task pass/fail from evaluate.py JSON (uses 'episodes')."""[m
+     with open(path) as handle:[m
+         data = json.load(handle)[m
+     results = {}[m
+[36m@@ -20,7 +18,6 @@[m [mdef load_eval_results(path):[m
+ [m
+ [m
+ def exact_mcnemar(results_a, results_b):[m
+[31m-    """Exact (binomial) McNemar test on paired binary outcomes."""[m
+     common = sorted(set(results_a) & set(results_b))[m
+     b = sum(1 for t in common if results_a[t] and not results_b[t])[m
+     c = sum(1 for t in common if not results_a[t] and results_b[t])[m
+[36m@@ -32,7 +29,6 @@[m [mdef exact_mcnemar(results_a, results_b):[m
+ [m
+ [m
+ def holm_correction(p_values):[m
+[31m-    """Holm-Bonferroni adjustment for multiple comparisons."""[m
+     order = np.argsort(p_values)[m
+     m = len(p_values)[m
+     adjusted = [0.0] * m[m
+[36m@@ -44,7 +40,6 @@[m [mdef holm_correction(p_values):[m
+ [m
+ [m
+ def wilson_interval(n_passed, n_total, z=1.96):[m
+[31m-    """Wilson score interval — valid even at 0% or 100%."""[m
+     if n_total == 0:[m
+         return 0.0, 0.0, 0.0[m
+     p = n_passed / n_total[m
+[36m@@ -55,7 +50,6 @@[m [mdef wilson_interval(n_passed, n_total, z=1.96):[m
+ [m
+ [m
+ def bootstrap_ci(scores, n_bootstrap=10000, ci=0.95, seed=0):[m
+[31m-    """Bootstrap CI for a mean score. Returns (mean, lower, upper)."""[m
+     scores = np.asarray(scores, dtype=float)[m
+     if scores.size == 0:[m
+         return 0.0, 0.0, 0.0[m
+[36m@@ -74,7 +68,6 @@[m [mdef report_config(label, results):[m
+ [m
+ [m
+ def compare_configs(title, configs):[m
+[31m-    """configs: dict label -> results dict."""[m
+     print("=" * 78)[m
+     print(title)[m
+     print("=" * 78)[m
+[1mdiff --git a/scripts/best_of_n.py b/scripts/best_of_n.py[m
+[1mindex 55bfd75..7d400f1 100644[m
+[1m--- a/scripts/best_of_n.py[m
+[1m+++ b/scripts/best_of_n.py[m
+[36m@@ -1,4 +1,3 @@[m
+[31m-"""Best-of-N sampling: sample K times, pick first that passes."""[m
+ import sys[m
+ from pathlib import Path[m
+ [m
+[36m@@ -26,7 +25,6 @@[m [mfor task in frozen_tasks("confirm", per_family=8):[m
+         temperature=0.8, sample=True, seed=1234,[m
+     )[m
+     [m
+[31m-    # Pick first passing completion[m
+     passed = False[m
+     for r in rolls:[m
+         eval_result = evaluate_source(task, task.prompt + r["completion"])[m
+[1mdiff --git a/scripts/evaluate.py b/scripts/evaluate.py[m
+[1mindex 0f0c201..d21194d 100644[m
+[1m--- a/scripts/evaluate.py[m
+[1m+++ b/scripts/evaluate.py[m
+[36m@@ -1,5 +1,3 @@[m
+[31m-#!/usr/bin/env python3[m
+[31m-"""Greedy executable evaluation of a frozen coding split."""[m
+ from __future__ import annotations[m
+ [m
+ import argparse[m
+[1mdiff --git a/scripts/probe_failures.py b/scripts/probe_failures.py[m
+[1mindex 98985f0..1bea3b1 100644[m
+[1m--- a/scripts/probe_failures.py[m
+[1m+++ b/scripts/probe_failures.py[m
+[36m@@ -1,4 +1,3 @@[m
+[31m-"""Diagnostic: are the 3 failing tasks reachable by sampling?"""[m
+ import sys[m
+ from pathlib import Path[m
+ [m
+[1mdiff --git a/scripts/train_pretrain.py b/scripts/train_pretrain.py

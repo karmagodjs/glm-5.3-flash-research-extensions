@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""Short synthetic coding pretraining from random initialization."""
 from __future__ import annotations
 
 import argparse
@@ -19,7 +17,15 @@ from glm53_flash.runtime import save_checkpoint
 from glm53_flash.tasks import pretraining_text
 
 
-def batch_for(tokenizer: ByteTokenizer, *, step: int, batch_size: int, sequence_length: int, seed: int, device: torch.device) -> tuple[torch.Tensor, torch.Tensor, int]:
+def batch_for(
+    tokenizer: ByteTokenizer,
+    *,
+    step: int,
+    batch_size: int,
+    sequence_length: int,
+    seed: int,
+    device: torch.device,
+) -> tuple[torch.Tensor, torch.Tensor, int]:
     rows = []
     for offset in range(batch_size):
         text = pretraining_text(step * batch_size + offset, seed=seed)
@@ -45,7 +51,9 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--dim", type=int, default=192)
     parser.add_argument("--layers", type=int, default=12)
-    parser.add_argument("--device", choices=("auto", "cuda", "mps", "cpu"), default="auto")
+    parser.add_argument(
+        "--device", choices=("auto", "cuda", "mps", "cpu"), default="auto"
+    )
     args = parser.parse_args()
     if args.output.exists():
         raise FileExistsError(args.output)
@@ -59,18 +67,34 @@ def main() -> int:
         torch.cuda.manual_seed_all(args.seed)
     torch.set_float32_matmul_precision("high")
     if args.device == "auto":
-        device_name = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+        device_name = (
+            "cuda"
+            if torch.cuda.is_available()
+            else "mps" if torch.backends.mps.is_available() else "cpu"
+        )
     else:
         device_name = args.device
     device = torch.device(device_name)
     tokenizer = ByteTokenizer()
-    config = ModelConfig(dim=args.dim, layers=args.layers, max_sequence_length=max(192, args.sequence_length))
+    config = ModelConfig(
+        dim=args.dim,
+        layers=args.layers,
+        max_sequence_length=max(192, args.sequence_length),
+    )
     model = GLM53FlashFromScratch(config).to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, betas=(0.9, 0.95), weight_decay=0.1)
+    optimizer = torch.optim.AdamW(
+        model.parameters(), lr=args.learning_rate, betas=(0.9, 0.95), weight_decay=0.1
+    )
     counts = model.parameter_counts()
-    initial = save_checkpoint(model, args.output / "checkpoint-0000", {
-        "stage": "random_initialization", "seed": args.seed, "parameter_counts": counts,
-    })
+    initial = save_checkpoint(
+        model,
+        args.output / "checkpoint-0000",
+        {
+            "stage": "random_initialization",
+            "seed": args.seed,
+            "parameter_counts": counts,
+        },
+    )
     rows = []
     checkpoint_rows = [dict(step=0, **initial)]
     tokens_seen = 0
@@ -80,8 +104,12 @@ def main() -> int:
     for step in range(1, args.steps + 1):
         step_started = time.perf_counter()
         inputs, labels, tokens = batch_for(
-            tokenizer, step=step - 1, batch_size=args.batch_size,
-            sequence_length=args.sequence_length, seed=args.seed, device=device,
+            tokenizer,
+            step=step - 1,
+            batch_size=args.batch_size,
+            sequence_length=args.sequence_length,
+            seed=args.seed,
+            device=device,
         )
         optimizer.zero_grad(set_to_none=True)
         with torch.autocast(
@@ -90,13 +118,21 @@ def main() -> int:
             enabled=device.type == "cuda",
         ):
             logits, usage = model(inputs)
-            language_loss = F.cross_entropy(logits.reshape(-1, config.vocab_size), labels.reshape(-1), ignore_index=-100)
-            balance = ((usage.mean(dim=0) - 1.0 / config.experts) ** 2).mean() * config.experts
+            language_loss = F.cross_entropy(
+                logits.reshape(-1, config.vocab_size),
+                labels.reshape(-1),
+                ignore_index=-100,
+            )
+            balance = (
+                (usage.mean(dim=0) - 1.0 / config.experts) ** 2
+            ).mean() * config.experts
             loss = language_loss + 0.01 * balance
         if not bool(torch.isfinite(loss).item()):
             raise FloatingPointError("non-finite loss")
         loss.backward()
-        gradient_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+        gradient_norm = torch.nn.utils.clip_grad_norm_(
+            model.parameters(), 1.0, error_if_nonfinite=True
+        )
         optimizer.step()
         tokens_seen += tokens
         row = {
@@ -112,10 +148,17 @@ def main() -> int:
         if step == 1 or step % 10 == 0:
             print(json.dumps(row, sort_keys=True), flush=True)
         if step in checkpoints:
-            saved = save_checkpoint(model, args.output / f"checkpoint-{step:04d}", {
-                "stage": "coding_pretraining", "seed": args.seed, "step": step,
-                "tokens_seen": tokens_seen, "parameter_counts": counts,
-            })
+            saved = save_checkpoint(
+                model,
+                args.output / f"checkpoint-{step:04d}",
+                {
+                    "stage": "coding_pretraining",
+                    "seed": args.seed,
+                    "step": step,
+                    "tokens_seen": tokens_seen,
+                    "parameter_counts": counts,
+                },
+            )
             checkpoint_rows.append(dict(step=step, **saved))
     if device.type == "cuda":
         torch.cuda.synchronize()
@@ -133,12 +176,26 @@ def main() -> int:
         "tokens_seen": tokens_seen,
         "elapsed_seconds": round(time.perf_counter() - started, 3),
         "device": device.type,
-        "peak_vram_gib": round(torch.cuda.max_memory_allocated() / 1024**3, 3) if device.type == "cuda" else None,
+        "peak_vram_gib": (
+            round(torch.cuda.max_memory_allocated() / 1024**3, 3)
+            if device.type == "cuda"
+            else None
+        ),
         "checkpoints": checkpoint_rows,
         "training_curve": rows,
     }
-    (args.output / "training-receipt.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")
-    print(json.dumps({key: receipt[key] for key in ("status", "tokens_seen", "elapsed_seconds", "peak_vram_gib")}, indent=2))
+    (args.output / "training-receipt.json").write_text(
+        json.dumps(receipt, indent=2, sort_keys=True) + "\n"
+    )
+    print(
+        json.dumps(
+            {
+                key: receipt[key]
+                for key in ("status", "tokens_seen", "elapsed_seconds", "peak_vram_gib")
+            },
+            indent=2,
+        )
+    )
     return 0
 
 
