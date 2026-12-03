@@ -2,6 +2,10 @@
 runs/
 checkpoints/
 artifacts/
+*.pt
+*.safetensors
+*.bin
+*.pth
 
 # Ignore virtual environments
 .venv/
@@ -12,10 +16,12 @@ env/
 __pycache__/
 *.py[cod]
 *$py.class
+.pytest_cache/
 
 # Ignore OS files
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # Ignore IDE files
 .vscode/
