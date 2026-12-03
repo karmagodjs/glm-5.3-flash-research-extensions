@@ -1,0 +1,22 @@
+# Ignore model checkpoints and runs
+runs/
+checkpoints/
+artifacts/
+
+# Ignore virtual environments
+.venv/
+venv/
+env/
+
+# Ignore Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Ignore OS files
+.DS_Store
+Thumbs.db
+
+# Ignore IDE files
+.vscode/
+.idea/
