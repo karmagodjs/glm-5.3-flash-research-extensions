@@ -1,5 +1,7 @@
 # Build & Train GLM-5.3-Flash From Scratch: A Reproduction and Extension
 
+- **[Hugging Face Weights](https://huggingface.co/Dhruvnimesh/glm-5.3-flash-25m-from-scratch)**
+
 This repository is a comprehensive reproduction and extension of the excellent [GLM-5.3-Flash from-scratch project](https://github.com/vukrosic/glm-5.3-flash-from-scratch) by Vuk Rosić. 
 
 Inspired by his clear architecture design and executable-reward RL pipeline, this project dives deeper into statistical validation, multimodal vision integration, and the mechanistic analysis of decoding failures. It serves as both a learning journey and a rigorous exploration of small-scale language model dynamics.
