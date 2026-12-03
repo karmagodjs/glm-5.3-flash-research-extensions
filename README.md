@@ -41,6 +41,20 @@ To ensure our findings were robust, core experiments were validated using:
 - **Wilson score intervals** and **bootstrap resampling** for confidence intervals.
 - *Mean RL Confirm Score:* 95.8% ± 2.9% (95% CI: [92.2%, 99.5%]).
 
+## 🚀 Quick Start
+
+### 1. Setup
+```bash
+git clone https://github.com/YOUR_USERNAME/glm-5.3-flash-from-scratch.git
+cd glm-5.3-flash-from-scratch
+pip install -r requirements.txt
+
+# Build & Train GLM-5.3-Flash From Scratch: A Reproduction and Extension
+
+This repository is a comprehensive reproduction and extension of the excellent [GLM-5.3-Flash from-scratch project](https://github.com/vukrosic/glm-5.3-flash-from-scratch) by Vuk Rosić. 
+
+Inspired by his clear architecture design and executable-reward RL pipeline, this project dives deeper into statistical validation, multimodal vision integration, and the mechanistic analysis of decoding failures. It serves as both a learning journey and a rigorous exploration of small-scale language model dynamics.
+
 ## 📊 Project Evolution & Comparison
 
 This project builds directly upon the original baseline, extending it with rigorous statistical validation, multimodal capabilities, and mechanistic analysis.
@@ -61,12 +75,3 @@ graph LR
     
     style A fill:#f9f2f4,stroke:#333,stroke-width:2px
     style G fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
-
-## 🚀 Quick Start
-
-### 1. Setup
-```bash
-git clone https://github.com/YOUR_USERNAME/glm-5.3-flash-from-scratch.git
-cd glm-5.3-flash-from-scratch
-python -m venv .venv && source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
